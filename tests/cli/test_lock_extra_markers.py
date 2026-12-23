@@ -139,6 +139,32 @@ def test_dependency_cache_does_not_reuse_stripped_extra_markers(project, extra_d
     )
 
 
+def test_lock_dependency_with_always_true_marker(project, repository):
+    repository.add_candidate("foo", "1.0")
+    repository.add_candidate("bar", "1.0")
+    repository.add_dependencies("foo", "1.0", ["bar; os_name == 'nt' or os_name != 'nt'"])
+    project.add_dependencies(["foo"])
+    actions.do_lock(project)
+    package = next(p for p in project.lockfile["package"] if p["name"] == "foo")
+    assert package["dependencies"] == ["bar"]
+
+
+def test_reuse_lock_with_dangling_marker_line(project, repository):
+    repository.add_candidate("foo", "1.0")
+    repository.add_candidate("foo", "2.0")
+    repository.add_candidate("bar", "1.0")
+    repository.add_dependencies("foo", "2.0", ["bar"])
+    project.add_dependencies(["foo"])
+    actions.do_lock(project)
+    # PDM 2.29.8 to 2.30.0 locked an always-true marker as a dangling "; "
+    package = next(p for p in project.lockfile._data["package"] if p["name"] == "foo")
+    package["dependencies"] = ["bar; "]
+    project.lockfile.write()
+    project.lockfile.reload()
+    actions.do_lock(project, strategy="reuse")
+    assert project.get_locked_repository().candidates["foo"].version == "2.0"
+
+
 def test_read_legacy_lock_without_extra_markers(project, extra_dependencies):
     project.add_dependencies(["foo[bar,qux]"])
     actions.do_lock(project, strategy_change=["no_inherit_metadata"])

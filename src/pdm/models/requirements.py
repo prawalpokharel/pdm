@@ -234,7 +234,7 @@ class Requirement:
             return NamedRequirement(**kwargs)  # type: ignore[arg-type]
 
     def _format_marker(self) -> str:
-        if self.marker:
+        if self.marker and not self.marker.is_any():
             return f"; {self.marker!s}"
         return ""
 
@@ -511,6 +511,9 @@ def parse_as_pkg_requirement(line: str) -> PackageRequirement:
 
 
 def parse_line(line: str) -> Requirement:
+    if line.endswith("; "):
+        # Written by PDM up to 2.30.0 for a marker that is always true
+        line = line[:-2].rstrip()
     if line.startswith("-e "):
         return parse_requirement(line[3:].strip(), editable=True)
     return parse_requirement(line)
